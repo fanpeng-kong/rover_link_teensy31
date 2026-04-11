@@ -19,9 +19,11 @@ constexpr int kEchoPin = 18;
 enum TestMode {
   MOTOR_TEST,
   SENSOR_TEST,
+  OBSTACLE_STOP_TEST,
 };
 
-constexpr TestMode kActiveMode = MOTOR_TEST;
+constexpr TestMode kActiveMode = OBSTACLE_STOP_TEST;
+constexpr float kStopDistanceCm = 20.0f;
 
 MotorControl car(kMotorAIn1, kMotorAIn2, kMotorAEnable, kMotorBIn3, kMotorBIn4,
                  kMotorBEnable);
@@ -59,6 +61,27 @@ void runSensorTestLoop() {
   delay(500);
 }
 
+void runObstacleStopLoop() {
+  float distanceCm = sensor.readDistanceCm();
+
+  if (distanceCm < 0) {
+    car.stop();
+    Serial.println("No echo received. Car stopped for safety.");
+  } else if (distanceCm <= kStopDistanceCm) {
+    car.stop();
+    Serial.print("STOP - obstacle at ");
+    Serial.print(distanceCm);
+    Serial.println(" cm");
+  } else {
+    car.forward();
+    Serial.print("FORWARD - clear path at ");
+    Serial.print(distanceCm);
+    Serial.println(" cm");
+  }
+
+  delay(150);
+}
+
 }  // namespace
 
 void setup() {
@@ -71,15 +94,21 @@ void setup() {
 
   if (kActiveMode == MOTOR_TEST) {
     Serial.println("Motor test starting...");
-  } else {
+  } else if (kActiveMode == SENSOR_TEST) {
     Serial.println("HC-SR04 test starting...");
+  } else {
+    Serial.print("Obstacle-stop test starting. Stop distance: ");
+    Serial.print(kStopDistanceCm);
+    Serial.println(" cm");
   }
 }
 
 void loop() {
   if (kActiveMode == MOTOR_TEST) {
     runMotorTestLoop();
-  } else {
+  } else if (kActiveMode == SENSOR_TEST) {
     runSensorTestLoop();
+  } else {
+    runObstacleStopLoop();
   }
 }
