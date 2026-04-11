@@ -22,12 +22,19 @@ enum TestMode {
   OBSTACLE_STOP_TEST,
 };
 
+enum DriveState {
+  DRIVE_STOPPED,
+  DRIVE_FORWARD,
+};
+
 constexpr TestMode kActiveMode = OBSTACLE_STOP_TEST;
 constexpr float kStopDistanceCm = 20.0f;
+constexpr float kResumeDistanceCm = 25.0f;
 
 MotorControl car(kMotorAIn1, kMotorAIn2, kMotorAEnable, kMotorBIn3, kMotorBIn4,
                  kMotorBEnable);
 UltrasonicSensor sensor(kTrigPin, kEchoPin);
+DriveState driveState = DRIVE_STOPPED;
 
 void runMotorTestLoop() {
   car.forward();
@@ -65,18 +72,32 @@ void runObstacleStopLoop() {
   float distanceCm = sensor.readDistanceCm();
 
   if (distanceCm < 0) {
+    if (driveState != DRIVE_STOPPED) {
+      car.stop();
+      driveState = DRIVE_STOPPED;
+      Serial.println("STOP - no echo received, staying safe.");
+    }
+  } else if (driveState == DRIVE_FORWARD && distanceCm <= kStopDistanceCm) {
     car.stop();
-    Serial.println("No echo received. Car stopped for safety.");
-  } else if (distanceCm <= kStopDistanceCm) {
-    car.stop();
+    driveState = DRIVE_STOPPED;
     Serial.print("STOP - obstacle at ");
     Serial.print(distanceCm);
     Serial.println(" cm");
-  } else {
+  } else if (driveState == DRIVE_STOPPED && distanceCm >= kResumeDistanceCm) {
     car.forward();
+    driveState = DRIVE_FORWARD;
     Serial.print("FORWARD - clear path at ");
     Serial.print(distanceCm);
     Serial.println(" cm");
+  } else {
+    Serial.print("HOLD - distance ");
+    Serial.print(distanceCm);
+    Serial.print(" cm, state ");
+    if (driveState == DRIVE_FORWARD) {
+      Serial.println("FORWARD");
+    } else {
+      Serial.println("STOPPED");
+    }
   }
 
   delay(150);
@@ -97,8 +118,10 @@ void setup() {
   } else if (kActiveMode == SENSOR_TEST) {
     Serial.println("HC-SR04 test starting...");
   } else {
-    Serial.print("Obstacle-stop test starting. Stop distance: ");
+    Serial.print("Obstacle-stop test starting. Stop at ");
     Serial.print(kStopDistanceCm);
+    Serial.print(" cm, resume at ");
+    Serial.print(kResumeDistanceCm);
     Serial.println(" cm");
   }
 }
