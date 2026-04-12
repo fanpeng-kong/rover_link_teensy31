@@ -20,6 +20,7 @@ enum TestMode {
   MOTOR_TEST,
   SENSOR_TEST,
   OBSTACLE_STOP_TEST,
+  OBSTACLE_AVOID_TEST,
 };
 
 enum DriveState {
@@ -27,14 +28,27 @@ enum DriveState {
   DRIVE_FORWARD,
 };
 
-constexpr TestMode kActiveMode = OBSTACLE_STOP_TEST;
+enum AvoidState {
+  AVOID_DRIVING_FORWARD,
+  AVOID_REVERSING,
+  AVOID_TURNING,
+  AVOID_PAUSING,
+};
+
+constexpr TestMode kActiveMode = OBSTACLE_AVOID_TEST;
 constexpr float kStopDistanceCm = 20.0f;
 constexpr float kResumeDistanceCm = 25.0f;
+constexpr unsigned long kReverseDurationMs = 500;
+constexpr unsigned long kTurnDurationMs = 700;
+constexpr unsigned long kPauseDurationMs = 150;
 
 MotorControl car(kMotorAIn1, kMotorAIn2, kMotorAEnable, kMotorBIn3, kMotorBIn4,
                  kMotorBEnable);
 UltrasonicSensor sensor(kTrigPin, kEchoPin);
 DriveState driveState = DRIVE_STOPPED;
+AvoidState avoidState = AVOID_DRIVING_FORWARD;
+unsigned long avoidStateStartedAt = 0;
+bool turnRightNext = true;
 
 void runMotorTestLoop() {
   car.forward();
@@ -103,6 +117,69 @@ void runObstacleStopLoop() {
   delay(150);
 }
 
+void enterAvoidState(AvoidState newState) {
+  avoidState = newState;
+  avoidStateStartedAt = millis();
+
+  if (avoidState == AVOID_DRIVING_FORWARD) {
+    car.forward();
+    Serial.println("AVOID - driving forward");
+  } else if (avoidState == AVOID_REVERSING) {
+    car.backward();
+    Serial.println("AVOID - reversing");
+  } else if (avoidState == AVOID_TURNING) {
+    if (turnRightNext) {
+      car.turnRight();
+      Serial.println("AVOID - turning right");
+    } else {
+      car.turnLeft();
+      Serial.println("AVOID - turning left");
+    }
+  } else {
+    car.stop();
+    Serial.println("AVOID - pause and recheck");
+  }
+}
+
+void runObstacleAvoidLoop() {
+  unsigned long now = millis();
+
+  if (avoidState == AVOID_DRIVING_FORWARD) {
+    float distanceCm = sensor.readDistanceCm();
+
+    if (distanceCm < 0) {
+      car.stop();
+      Serial.println("AVOID - no echo received, staying stopped.");
+      delay(150);
+      return;
+    }
+
+    if (distanceCm <= kStopDistanceCm) {
+      Serial.print("AVOID - obstacle at ");
+      Serial.print(distanceCm);
+      Serial.println(" cm");
+      enterAvoidState(AVOID_REVERSING);
+    } else {
+      Serial.print("AVOID - forward, distance ");
+      Serial.print(distanceCm);
+      Serial.println(" cm");
+    }
+  } else if (avoidState == AVOID_REVERSING) {
+    if (now - avoidStateStartedAt >= kReverseDurationMs) {
+      enterAvoidState(AVOID_TURNING);
+    }
+  } else if (avoidState == AVOID_TURNING) {
+    if (now - avoidStateStartedAt >= kTurnDurationMs) {
+      turnRightNext = !turnRightNext;
+      enterAvoidState(AVOID_PAUSING);
+    }
+  } else if (now - avoidStateStartedAt >= kPauseDurationMs) {
+    enterAvoidState(AVOID_DRIVING_FORWARD);
+  }
+
+  delay(150);
+}
+
 }  // namespace
 
 void setup() {
@@ -117,12 +194,21 @@ void setup() {
     Serial.println("Motor test starting...");
   } else if (kActiveMode == SENSOR_TEST) {
     Serial.println("HC-SR04 test starting...");
-  } else {
+  } else if (kActiveMode == OBSTACLE_STOP_TEST) {
     Serial.print("Obstacle-stop test starting. Stop at ");
     Serial.print(kStopDistanceCm);
     Serial.print(" cm, resume at ");
     Serial.print(kResumeDistanceCm);
     Serial.println(" cm");
+  } else {
+    Serial.print("Obstacle-avoid test starting. Stop at ");
+    Serial.print(kStopDistanceCm);
+    Serial.print(" cm, reverse ");
+    Serial.print(kReverseDurationMs);
+    Serial.print(" ms, turn ");
+    Serial.print(kTurnDurationMs);
+    Serial.println(" ms");
+    enterAvoidState(AVOID_DRIVING_FORWARD);
   }
 }
 
@@ -131,7 +217,9 @@ void loop() {
     runMotorTestLoop();
   } else if (kActiveMode == SENSOR_TEST) {
     runSensorTestLoop();
-  } else {
+  } else if (kActiveMode == OBSTACLE_STOP_TEST) {
     runObstacleStopLoop();
+  } else {
+    runObstacleAvoidLoop();
   }
 }
