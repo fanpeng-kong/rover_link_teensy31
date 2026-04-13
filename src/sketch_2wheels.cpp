@@ -21,6 +21,7 @@ enum TestMode {
   SENSOR_TEST,
   OBSTACLE_STOP_TEST,
   OBSTACLE_AVOID_TEST,
+  BLUETOOTH_REMOTE_TEST,
 };
 
 enum DriveState {
@@ -35,12 +36,13 @@ enum AvoidState {
   AVOID_PAUSING,
 };
 
-constexpr TestMode kActiveMode = OBSTACLE_AVOID_TEST;
+constexpr TestMode kActiveMode = BLUETOOTH_REMOTE_TEST;
 constexpr float kStopDistanceCm = 20.0f;
 constexpr float kResumeDistanceCm = 25.0f;
 constexpr unsigned long kReverseDurationMs = 500;
 constexpr unsigned long kTurnDurationMs = 700;
 constexpr unsigned long kPauseDurationMs = 150;
+constexpr unsigned long kBluetoothBaud = 9600;
 
 MotorControl car(kMotorAIn1, kMotorAIn2, kMotorAEnable, kMotorBIn3, kMotorBIn4,
                  kMotorBEnable);
@@ -49,6 +51,7 @@ DriveState driveState = DRIVE_STOPPED;
 AvoidState avoidState = AVOID_DRIVING_FORWARD;
 unsigned long avoidStateStartedAt = 0;
 bool turnRightNext = true;
+char currentRemoteCommand = 'S';
 
 void runMotorTestLoop() {
   car.forward();
@@ -180,10 +183,46 @@ void runObstacleAvoidLoop() {
   delay(150);
 }
 
+void applyRemoteCommand(char command) {
+  if (command == currentRemoteCommand) {
+    return;
+  }
+
+  currentRemoteCommand = command;
+
+  if (command == 'F') {
+    car.forward();
+    Serial.println("REMOTE - FORWARD");
+  } else if (command == 'B') {
+    car.backward();
+    Serial.println("REMOTE - BACKWARD");
+  } else if (command == 'L') {
+    car.turnLeft();
+    Serial.println("REMOTE - LEFT");
+  } else if (command == 'R') {
+    car.turnRight();
+    Serial.println("REMOTE - RIGHT");
+  } else {
+    currentRemoteCommand = 'S';
+    car.stop();
+    Serial.println("REMOTE - STOP");
+  }
+}
+
+void runBluetoothRemoteLoop() {
+  while (Serial1.available() > 0) {
+    char incoming = static_cast<char>(Serial1.read());
+    applyRemoteCommand(incoming);
+  }
+
+  delay(10);
+}
+
 }  // namespace
 
 void setup() {
   Serial.begin(115200);
+  Serial1.begin(kBluetoothBaud);
   car.begin();
   car.setSpeed(180);
   sensor.begin();
@@ -200,7 +239,7 @@ void setup() {
     Serial.print(" cm, resume at ");
     Serial.print(kResumeDistanceCm);
     Serial.println(" cm");
-  } else {
+  } else if (kActiveMode == OBSTACLE_AVOID_TEST) {
     Serial.print("Obstacle-avoid test starting. Stop at ");
     Serial.print(kStopDistanceCm);
     Serial.print(" cm, reverse ");
@@ -209,6 +248,10 @@ void setup() {
     Serial.print(kTurnDurationMs);
     Serial.println(" ms");
     enterAvoidState(AVOID_DRIVING_FORWARD);
+  } else {
+    car.stop();
+    Serial.println("Bluetooth remote test starting on Serial1 at 9600 baud.");
+    Serial.println("Commands: F, B, L, R, S");
   }
 }
 
@@ -219,7 +262,9 @@ void loop() {
     runSensorTestLoop();
   } else if (kActiveMode == OBSTACLE_STOP_TEST) {
     runObstacleStopLoop();
-  } else {
+  } else if (kActiveMode == OBSTACLE_AVOID_TEST) {
     runObstacleAvoidLoop();
+  } else {
+    runBluetoothRemoteLoop();
   }
 }

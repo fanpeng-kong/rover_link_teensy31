@@ -8,6 +8,7 @@ constexpr int kLeftButtonPin = 15;
 constexpr int kRightButtonPin = 16;
 
 constexpr unsigned long kDebounceMs = 30;
+constexpr unsigned long kBluetoothBaud = 9600;
 
 struct Button {
   const char* name;
@@ -24,8 +25,39 @@ Button buttons[] = {
     {"RIGHT", kRightButtonPin, false, false, 0},
 };
 
+char currentCommand = 'S';
+
 bool isPressed(const Button& button) {
   return digitalRead(button.pin) == LOW;
+}
+
+char determineCommand() {
+  if (buttons[0].stablePressed) {
+    return 'F';
+  }
+  if (buttons[1].stablePressed) {
+    return 'B';
+  }
+  if (buttons[2].stablePressed) {
+    return 'L';
+  }
+  if (buttons[3].stablePressed) {
+    return 'R';
+  }
+  return 'S';
+}
+
+void sendCommandIfChanged() {
+  char nextCommand = determineCommand();
+  if (nextCommand == currentCommand) {
+    return;
+  }
+
+  currentCommand = nextCommand;
+  Serial1.write(currentCommand);
+
+  Serial.print("Bluetooth command: ");
+  Serial.println(currentCommand);
 }
 
 void beginButtons() {
@@ -35,10 +67,13 @@ void beginButtons() {
     button.lastRawPressed = button.stablePressed;
     button.lastChangedAt = millis();
   }
+
+  currentCommand = determineCommand();
 }
 
 void pollButtons() {
   unsigned long now = millis();
+  bool buttonStateChanged = false;
 
   for (Button& button : buttons) {
     bool rawPressed = isPressed(button);
@@ -57,9 +92,14 @@ void pollButtons() {
     }
 
     button.stablePressed = rawPressed;
+    buttonStateChanged = true;
 
     Serial.print(button.name);
     Serial.println(button.stablePressed ? " pressed" : " released");
+  }
+
+  if (buttonStateChanged) {
+    sendCommandIfChanged();
   }
 }
 
@@ -67,10 +107,13 @@ void pollButtons() {
 
 void setup() {
   Serial.begin(115200);
+  Serial1.begin(kBluetoothBaud);
   beginButtons();
 
   delay(500);
-  Serial.println("Controller button test starting...");
+  Serial.println("Controller button + Bluetooth test starting...");
+  Serial.println("HC-05 uses Serial1 at 9600 baud.");
+  Serial.println("Commands: F, B, L, R, S");
 }
 
 void loop() {
