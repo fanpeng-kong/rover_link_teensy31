@@ -43,6 +43,7 @@ constexpr unsigned long kReverseDurationMs = 500;
 constexpr unsigned long kTurnDurationMs = 700;
 constexpr unsigned long kPauseDurationMs = 150;
 constexpr unsigned long kBluetoothBaud = 9600;
+constexpr unsigned long kUsbBaud = 9600;
 
 MotorControl car(kMotorAIn1, kMotorAIn2, kMotorAEnable, kMotorBIn3, kMotorBIn4,
                  kMotorBEnable);
@@ -221,7 +222,7 @@ void runBluetoothRemoteLoop() {
 }  // namespace
 
 void setup() {
-  Serial.begin(115200);
+  Serial.begin(kUsbBaud);
   Serial1.begin(kBluetoothBaud);
   car.begin();
   car.setSpeed(180);

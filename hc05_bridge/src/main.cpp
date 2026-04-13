@@ -2,7 +2,7 @@
 
 namespace {
 
-constexpr unsigned long kUsbBaud = 115200;
+constexpr unsigned long kUsbBaud = 9600;
 constexpr unsigned long kBluetoothAtBaud = 38400;
 
 void forwardUsbToBluetooth() {
@@ -27,7 +27,7 @@ void setup() {
 
   delay(500);
   Serial.println("HC-05 AT bridge ready.");
-  Serial.println("USB Serial: 115200");
+  Serial.println("USB Serial: 9600");
   Serial.println("HC-05 AT baud on Serial1: 38400");
   Serial.println("Type AT commands and use CR+LF line ending.");
 }

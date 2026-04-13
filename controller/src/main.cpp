@@ -9,6 +9,7 @@ constexpr int kRightButtonPin = 16;
 
 constexpr unsigned long kDebounceMs = 30;
 constexpr unsigned long kBluetoothBaud = 9600;
+constexpr unsigned long kUsbBaud = 9600;
 
 struct Button {
   const char* name;
@@ -106,7 +107,7 @@ void pollButtons() {
 }  // namespace
 
 void setup() {
-  Serial.begin(115200);
+  Serial.begin(kUsbBaud);
   Serial1.begin(kBluetoothBaud);
   beginButtons();
 
