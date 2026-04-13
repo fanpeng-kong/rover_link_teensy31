@@ -1,4 +1,4 @@
-# Teensy Bluetooth Car Project
+# Rover Link
 
 This repository contains a small two-Teensy robot car system:
 
@@ -10,9 +10,10 @@ The system currently supports:
 
 - direct motor testing
 - ultrasonic distance testing with an HC-SR04
-- obstacle-stop mode
-- obstacle-avoid mode
 - Bluetooth remote control from a second Teensy-based controller using HC-05 modules
+- autonomous obstacle avoidance
+- straight-line driving with obstacle stop
+- car-side runtime mode switching with a button and LED indicators
 
 ## Project Layout
 
@@ -49,6 +50,11 @@ Bluetooth wiring:
 - Teensy `RX1` pin `0` <- HC-05 `TXD`
 - Teensy `TX1` pin `1` -> HC-05 `RXD`
 
+Mode hardware:
+- mode button on `14`
+- built-in LED on `13`
+- button uses `INPUT_PULLUP` and should connect pin `14` to `GND` when pressed
+
 ### Controller Teensy
 
 Button wiring:
@@ -63,30 +69,58 @@ Bluetooth wiring:
 - Teensy `RX1` pin `0` <- HC-05 `TXD`
 - Teensy `TX1` pin `1` -> HC-05 `RXD`
 
-## Firmware Modes
+## Car Modes
 
-### Car Firmware
+The car now has three runtime modes selected by the hardware button on pin `14`.
 
-The active mode is selected in `src/sketch_2wheels.cpp` with `kActiveMode`.
+Power-on default:
+- `Controller`
 
-Available modes:
-- `MOTOR_TEST`
-- `SENSOR_TEST`
-- `OBSTACLE_STOP_TEST`
-- `OBSTACLE_AVOID_TEST`
-- `BLUETOOTH_REMOTE_TEST`
+Mode cycle order:
+- `Controller`
+- `Obstacle Avoid`
+- `Straight Stop`
+- then back to `Controller`
 
-Current default:
-- `BLUETOOTH_REMOTE_TEST`
+### Controller Mode
 
-Bluetooth command mapping:
-- `F` forward
-- `B` backward
-- `L` left
-- `R` right
-- `S` stop
+Behavior:
+- accepts Bluetooth commands from the controller on `Serial1`
+- command mapping:
+  - `F` forward
+  - `B` backward
+  - `L` left
+  - `R` right
+  - `S` stop
 
-### Controller Firmware
+LED pattern:
+- 1 blink repeating
+
+### Obstacle Avoid Mode
+
+Behavior:
+- drives forward while clear
+- if obstacle distance is `<= 20 cm`:
+  - reverse briefly
+  - turn
+  - pause
+  - continue forward
+- turn direction alternates after each avoidance event
+
+LED pattern:
+- 2 blinks repeating
+
+### Straight Stop Mode
+
+Behavior:
+- drives forward while path is clear
+- stops when obstacle distance is `<= 20 cm`
+- resumes when distance is `>= 25 cm`
+
+LED pattern:
+- 3 blinks repeating
+
+## Controller Firmware
 
 The controller reads four buttons, debounces them, and sends one-byte Bluetooth commands over `Serial1`:
 
@@ -173,7 +207,7 @@ At that point the modules should auto-connect in normal runtime mode.
 ### Car
 
 ```bash
-cd /home/fanpeng/Documents/PlatformIO/Projects/260411-140655-teensy31
+cd /home/fanpeng/Documents/PlatformIO/Projects/rover_link_teensy31
 /home/fanpeng/.platformio/penv/bin/pio run
 /home/fanpeng/.platformio/penv/bin/pio run -t upload
 ```
@@ -181,7 +215,7 @@ cd /home/fanpeng/Documents/PlatformIO/Projects/260411-140655-teensy31
 ### Controller
 
 ```bash
-cd /home/fanpeng/Documents/PlatformIO/Projects/260411-140655-teensy31/controller
+cd /home/fanpeng/Documents/PlatformIO/Projects/rover_link_teensy31/controller
 /home/fanpeng/.platformio/penv/bin/pio run
 /home/fanpeng/.platformio/penv/bin/pio run -t upload
 ```
@@ -189,7 +223,7 @@ cd /home/fanpeng/Documents/PlatformIO/Projects/260411-140655-teensy31/controller
 ### HC-05 AT Bridge
 
 ```bash
-cd /home/fanpeng/Documents/PlatformIO/Projects/260411-140655-teensy31/hc05_bridge
+cd /home/fanpeng/Documents/PlatformIO/Projects/rover_link_teensy31/hc05_bridge
 /home/fanpeng/.platformio/penv/bin/pio run
 /home/fanpeng/.platformio/penv/bin/pio run -t upload
 ```
