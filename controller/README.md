@@ -2,28 +2,56 @@
 
 This is a separate PlatformIO project for the handheld Teensy-based controller.
 
-Current scope:
-- read 4 buttons locally
-- print button events to `Serial` at `115200`
-- send drive commands over Bluetooth with an HC-05 on `Serial1`
+This firmware reads four buttons, debounces them, and sends one-byte motion
+commands over Bluetooth using an HC-05 connected to `Serial1`.
 
-Current assumptions:
+## Wiring
+
+Buttons:
 - each button connects its input pin to `GND` when pressed
 - Teensy internal pull-ups are enabled with `INPUT_PULLUP`
-- button pins are:
-  - forward: `2`
-  - backward: `3`
-  - left: `4`
-  - right: `5`
+- `FORWARD = 14`
+- `BACKWARD = 17`
+- `LEFT = 15`
+- `RIGHT = 16`
 
-If your wiring uses different pins, update the constants in `src/main.cpp`.
+Bluetooth:
+- Teensy `RX1` pin `0` <- HC-05 `TXD`
+- Teensy `TX1` pin `1` -> HC-05 `RXD`
 
-Bluetooth assumptions:
-- Teensy `Serial1` is used for the HC-05
-- controller sends single-byte commands:
-  - `F` forward
-  - `B` backward
-  - `L` left
-  - `R` right
-  - `S` stop
-- default HC-05 baud is `9600`
+## Commands Sent
+
+The controller sends single-byte commands:
+- `F` forward
+- `B` backward
+- `L` left
+- `R` right
+- `S` stop
+
+When no direction button is pressed, the controller sends `S`.
+
+## Serial Settings
+
+- USB serial debug: `9600`
+- HC-05 runtime serial on `Serial1`: `9600`
+
+## Usage
+
+Build:
+
+```bash
+cd /home/fanpeng/Documents/PlatformIO/Projects/260411-140655-teensy31/controller
+/home/fanpeng/.platformio/penv/bin/pio run
+```
+
+Upload:
+
+```bash
+/home/fanpeng/.platformio/penv/bin/pio run -t upload
+```
+
+Monitor:
+
+```bash
+/home/fanpeng/.platformio/penv/bin/pio device monitor -b 9600
+```
