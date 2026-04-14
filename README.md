@@ -12,7 +12,7 @@ The system currently supports:
 - ultrasonic distance testing with an HC-SR04
 - Bluetooth remote control from a second Teensy-based controller using HC-05 modules
 - autonomous obstacle avoidance
-- straight-line driving with obstacle stop
+- straight-line follow mode that maintains distance to an obstacle
 - car-side runtime mode switching with a button and LED indicators
 
 ## Project Layout
@@ -113,9 +113,10 @@ LED pattern:
 ### Straight Stop Mode
 
 Behavior:
-- drives forward while path is clear
-- stops when obstacle distance is `<= 20 cm`
-- resumes when distance is `>= 25 cm`
+- works as a simple straight-line follow mode
+- drives forward when the target is farther than `22 cm`
+- holds position when the target is between `18 cm` and `22 cm`
+- reverses when the target is closer than `18 cm`
 
 LED pattern:
 - 3 blinks repeating

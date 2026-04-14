@@ -28,6 +28,7 @@ enum CarMode {
 enum DriveState {
   DRIVE_STOPPED,
   DRIVE_FORWARD,
+  DRIVE_BACKWARD,
 };
 
 enum AvoidState {
@@ -39,6 +40,8 @@ enum AvoidState {
 
 constexpr float kStopDistanceCm = 20.0f;
 constexpr float kResumeDistanceCm = 25.0f;
+constexpr float kFollowMinDistanceCm = 18.0f;
+constexpr float kFollowMaxDistanceCm = 22.0f;
 constexpr unsigned long kReverseDurationMs = 500;
 constexpr unsigned long kTurnDurationMs = 700;
 constexpr unsigned long kPauseDurationMs = 150;
@@ -146,10 +149,10 @@ void enterMode(CarMode newMode) {
   } else if (currentMode == MODE_OBSTACLE_AVOID) {
     enterAvoidState(AVOID_DRIVING_FORWARD);
   } else {
-    Serial.print("Straight-stop active. Stop at ");
-    Serial.print(kStopDistanceCm);
-    Serial.print(" cm, resume at ");
-    Serial.print(kResumeDistanceCm);
+    Serial.print("Straight-follow active. Hold distance between ");
+    Serial.print(kFollowMinDistanceCm);
+    Serial.print(" cm and ");
+    Serial.print(kFollowMaxDistanceCm);
     Serial.println(" cm");
   }
 }
@@ -233,16 +236,22 @@ void runStraightStopLoop(unsigned long now) {
       driveState = DRIVE_STOPPED;
       Serial.println("STOP - no echo received, staying safe.");
     }
-  } else if (driveState == DRIVE_FORWARD && distanceCm <= kStopDistanceCm) {
-    car.stop();
-    driveState = DRIVE_STOPPED;
-    Serial.print("STOP - obstacle at ");
+  } else if (distanceCm < kFollowMinDistanceCm) {
+    car.backward();
+    driveState = DRIVE_BACKWARD;
+    Serial.print("BACKWARD - target too close at ");
     Serial.print(distanceCm);
     Serial.println(" cm");
-  } else if (driveState == DRIVE_STOPPED && distanceCm >= kResumeDistanceCm) {
+  } else if (distanceCm > kFollowMaxDistanceCm) {
     car.forward();
     driveState = DRIVE_FORWARD;
-    Serial.print("FORWARD - clear path at ");
+    Serial.print("FORWARD - target too far at ");
+    Serial.print(distanceCm);
+    Serial.println(" cm");
+  } else if (driveState != DRIVE_STOPPED) {
+    car.stop();
+    driveState = DRIVE_STOPPED;
+    Serial.print("HOLD - target distance at ");
     Serial.print(distanceCm);
     Serial.println(" cm");
   }
